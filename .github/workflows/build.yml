@@ -1,0 +1,42 @@
+name: Build Windows installer
+
+# Every push and pull request builds the Torq-i Windows installer and keeps
+# it as a downloadable workflow artifact for 30 days.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+
+      - name: Unit tests
+        working-directory: backend
+        run: cargo test --release --lib
+
+      - name: Build installer
+        working-directory: backend
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npx --yes @tauri-apps/cli@2 build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Torq-i-windows-installer
+          path: backend/target/release/bundle/nsis/*.exe
+          retention-days: 30

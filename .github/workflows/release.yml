@@ -1,0 +1,42 @@
+name: Release
+
+# Push a tag such as v2.0.1 (matching the version in backend/tauri.conf.json)
+# to publish a GitHub Release with the signed installer and latest.json.
+# Installed copies of Torq-i check latest.json and offer the update.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  release-windows:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: backend
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          projectPath: backend
+          tauriScript: npx --yes @tauri-apps/cli@2
+          tagName: v__VERSION__
+          releaseName: 'Torq-i™ v__VERSION__'
+          releaseBody: 'Torq-i™ by <>SA-iLabs™. Download Torq-i_*_x64-setup.exe below and run it. Installed copies update themselves.'
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: true
